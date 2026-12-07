@@ -20,6 +20,7 @@ class MD4AI {
 	public static function init(): void {
 		add_action( 'template_redirect', array( __CLASS__, 'maybe_serve_markdown' ), 1 );
 		add_action( 'save_post', array( __CLASS__, 'on_save_post' ) );
+		add_action( 'aioseo_insert_post', array( __CLASS__, 'on_aioseo_save' ) );
 		add_action( 'deleted_post', array( __CLASS__, 'on_deleted_post' ), 10, 2 );
 		foreach ( array( 'added_post_meta', 'updated_post_meta', 'deleted_post_meta' ) as $meta_hook ) {
 			add_action( $meta_hook, array( __CLASS__, 'on_post_meta_change' ), 10, 3 );
@@ -35,6 +36,7 @@ class MD4AI {
 	public static function maybe_serve_markdown(): void {
 		$should_serve = apply_filters( 'md4ai_should_serve_markdown', MD4AI_Detector::should_serve() );
 		if ( ! $should_serve ) {
+			MD4AI_Headers::restore_request_uri();
 			self::maybe_log_unknown_ua();
 			self::maybe_log_html_bot_hit();
 			return;
@@ -42,22 +44,27 @@ class MD4AI {
 
 		$post_types = md4ai_enabled_post_types();
 		if ( empty( $post_types ) || ! is_singular( $post_types ) ) {
+			MD4AI_Headers::restore_request_uri();
 			self::maybe_log_html_bot_hit();
 			return;
 		}
 
 		$post_id = get_queried_object_id();
 		if ( ! $post_id ) {
+			MD4AI_Headers::restore_request_uri();
 			self::maybe_log_html_bot_hit();
 			return;
 		}
 
 		$post = get_post( $post_id );
 		if ( ! $post || ! MD4AI_Detector::is_post_servable( $post ) ) {
+			MD4AI_Headers::restore_request_uri();
 			self::maybe_log_html_bot_hit();
 			return;
 		}
 
+		MD4AI_Headers::no_page_cache();
+		MD4AI_Headers::restore_request_uri();
 		MD4AI_Headers::enforce_access( $post_id );
 
 		$cache_hit = true;
@@ -256,6 +263,18 @@ class MD4AI {
 		}
 
 		self::clear_post_caches( $post_id );
+	}
+
+	/**
+	 * Clears cached documents when All in One SEO saves its post row.
+	 *
+	 * @param mixed $post_id Post ID or model passed by AIOSEO.
+	 */
+	public static function on_aioseo_save( mixed $post_id ): void {
+		$id = is_object( $post_id ) && isset( $post_id->post_id ) ? (int) $post_id->post_id : absint( $post_id );
+		if ( $id > 0 ) {
+			self::on_save_post( $id );
+		}
 	}
 
 	/**

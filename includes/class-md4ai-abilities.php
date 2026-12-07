@@ -59,7 +59,9 @@ class MD4AI_Abilities {
 				'execute_callback'    => array( __CLASS__, 'get_markdown' ),
 				'permission_callback' => '__return_true',
 				'meta'                => array(
+					'public'       => true,
 					'show_in_rest' => true,
+					'mcp'          => array( 'public' => true ),
 					'annotations'  => array( 'readonly' => true ),
 				),
 			)
@@ -96,7 +98,9 @@ class MD4AI_Abilities {
 				'execute_callback'    => array( __CLASS__, 'list_markdown_urls' ),
 				'permission_callback' => '__return_true',
 				'meta'                => array(
+					'public'       => true,
 					'show_in_rest' => true,
+					'mcp'          => array( 'public' => true ),
 					'annotations'  => array( 'readonly' => true ),
 				),
 			)

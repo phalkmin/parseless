@@ -192,7 +192,7 @@ class MD4AI_OKF {
 		status_header( 200 );
 		header( 'Content-Type: text/markdown; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex', true );
-		header( 'Cache-Control: private' );
+		MD4AI_Headers::no_shared_cache();
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text Markdown, must not be entity-encoded.
 		echo $body;
 		exit;

@@ -32,7 +32,7 @@ class MD4AI_LLMsTxt {
 		} elseif ( 'llms-full.txt' === $path ) {
 			MD4AI_Headers::enforce_access();
 			// Access checks make this vary by User-Agent, so a shared cache must not store it.
-			header( 'Cache-Control: private' );
+			MD4AI_Headers::no_shared_cache();
 			self::serve( self::FULL_TRANSIENT_KEY, self::build_full( ... ) );
 		}
 	}

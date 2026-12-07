@@ -15,6 +15,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class MD4AI_Headers {
 
 	/**
+	 * Original REQUEST_URI before stripping a trailing ".md", if rewritten.
+	 *
+	 * @var string|null
+	 */
+	private static ?string $original_uri = null;
+
+	/**
 	 * Registers hooks.
 	 */
 	public static function init(): void {
@@ -41,11 +48,32 @@ class MD4AI_Headers {
 			header( 'X-Robots-Tag: ' . $robots );
 		}
 
-		// A shared cache would replay canonical-URL Markdown to browsers, or a 200 past the block/rate-limit check.
-		$duplicate_url = 'query' === $trigger || 'suffix' === $trigger;
-		if ( ! $duplicate_url || ! empty( MD4AI_Detector::get_blocked_bot_list() ) || md4ai_get_setting( 'rate_limit_enabled' ) ) {
-			header( 'Cache-Control: private' );
+		self::no_page_cache();
+
+		// A shared cache would replay canonical or query-string Markdown to browsers, or a 200 past the block/rate-limit check.
+		if ( 'suffix' !== $trigger || ! empty( MD4AI_Detector::get_blocked_bot_list() ) || md4ai_get_setting( 'rate_limit_enabled' ) ) {
+			self::no_shared_cache();
 		}
+	}
+
+	/**
+	 * Tells WordPress page-cache plugins not to store this response.
+	 */
+	public static function no_page_cache(): void {
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- the constant page-cache plugins check.
+			define( 'DONOTCACHEPAGE', true );
+		}
+	}
+
+	/**
+	 * Tells shared caches, reverse proxies and page-cache plugins not to store this response.
+	 */
+	public static function no_shared_cache(): void {
+		self::no_page_cache();
+		header( 'Cache-Control: private, no-store' );
+		header( 'X-LiteSpeed-Cache-Control: no-cache' );
+		header( 'X-Accel-Expires: 0' );
 	}
 
 	/**
@@ -69,7 +97,7 @@ class MD4AI_Headers {
 		status_header( 403 );
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		header( 'X-Robots-Tag: noindex' );
-		header( 'Cache-Control: private' );
+		self::no_shared_cache();
 		echo "403 Forbidden\n";
 		exit;
 	}
@@ -96,7 +124,7 @@ class MD4AI_Headers {
 		header( 'Content-Type: text/plain; charset=utf-8' );
 		header( 'Retry-After: ' . MD4AI_Rate_Limiter::retry_after() );
 		header( 'X-Robots-Tag: noindex' );
-		header( 'Cache-Control: private' );
+		self::no_shared_cache();
 		echo "429 Too Many Requests\n";
 		exit;
 	}
@@ -281,8 +309,19 @@ class MD4AI_Headers {
 
 		$query = (string) wp_parse_url( $uri, PHP_URL_QUERY );
 
+		self::$original_uri     = $uri;
 		$_SERVER['REQUEST_URI'] = $stripped . ( '' !== $query ? '?' . $query : '' );
 		MD4AI_Detector::flag_md_suffix();
+	}
+
+	/**
+	 * Restores REQUEST_URI after routing so shutdown callbacks see the original path.
+	 */
+	public static function restore_request_uri(): void {
+		if ( null !== self::$original_uri ) {
+			$_SERVER['REQUEST_URI'] = self::$original_uri;
+			self::$original_uri     = null;
+		}
 	}
 
 	/**

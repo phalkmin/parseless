@@ -19,6 +19,7 @@ function md4ai_get_default_settings(): array {
 		'detection_mode'                   => 'both',
 		'query_param_name'                 => 'format',
 		'bot_list'                         => '',
+		'extra_bots'                       => '',
 		'blocked_bots'                     => '',
 		'rate_limit_enabled'               => false,
 		'rate_limit_per_minute'            => 60,
@@ -74,4 +75,29 @@ function md4ai_get_settings(): array {
  */
 function md4ai_get_setting( string $key ): mixed {
 	return md4ai_get_settings()[ $key ] ?? md4ai_get_default_settings()[ $key ] ?? null;
+}
+
+/**
+ * Moves a pre-1.2 bot list that only added to the old defaults into extra_bots, once.
+ */
+function md4ai_migrate_bot_list(): void {
+	$saved = get_option( 'md4ai_settings' );
+	if ( ! is_array( $saved ) || isset( $saved['extra_bots'] ) ) {
+		return;
+	}
+
+	$saved['extra_bots'] = '';
+	$list                = $saved['bot_list'] ?? '';
+	$lines               = is_string( $list ) ? array_filter( array_map( 'trim', explode( "\n", $list ) ) ) : array();
+	$lower               = array_map( 'strtolower', $lines );
+	$until_0_9           = array( 'gptbot', 'chatgpt-user', 'oai-searchbot', 'claudebot', 'claude-user', 'anthropic-ai', 'perplexitybot', 'perplexity-user', 'ccbot', 'google-extended', 'applebot-extended', 'bytespider', 'meta-externalagent', 'cohere-ai' );
+
+	// A list holding the whole former default set was seeded by "Add to bot list", not written as a replacement.
+	if ( count( $until_0_9 ) === count( array_intersect( $until_0_9, $lower ) ) ) {
+		$known               = array_map( 'strtolower', MD4AI_Detector::default_bot_list() );
+		$saved['bot_list']   = '';
+		$saved['extra_bots'] = implode( "\n", array_filter( $lines, static fn( string $line ): bool => ! in_array( strtolower( $line ), $known, true ) ) );
+	}
+
+	update_option( 'md4ai_settings', $saved );
 }

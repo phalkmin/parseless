@@ -511,17 +511,11 @@ class MD4AI_Analytics {
 			wp_send_json_error( array( 'message' => __( 'Empty UA', 'parseless' ) ) );
 		}
 
-		$settings = md4ai_get_settings();
-		$bot_list = (string) $settings['bot_list'];
-		// An empty list means the defaults are active; seed them so one UA does not replace them all.
-		$lines = '' === trim( $bot_list )
-			? MD4AI_Detector::default_bot_list()
-			: array_filter( array_map( 'trim', explode( "\n", $bot_list ) ) );
-		if ( ! in_array( $ua, $lines, true ) ) {
-			$lines[] = $ua;
+		if ( ! in_array( strtolower( $ua ), array_map( 'strtolower', MD4AI_Detector::get_bot_list() ), true ) ) {
+			$settings               = md4ai_get_settings();
+			$settings['extra_bots'] = trim( (string) $settings['extra_bots'] . "\n" . $ua );
+			update_option( 'md4ai_settings', $settings );
 		}
-		$settings['bot_list'] = implode( "\n", $lines );
-		update_option( 'md4ai_settings', $settings );
 		wp_send_json_success();
 	}
 

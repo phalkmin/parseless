@@ -82,6 +82,7 @@ class MD4AI_Settings {
 				: $defaults['detection_mode'],
 			'query_param_name'                 => $query_param_name,
 			'bot_list'                         => sanitize_textarea_field( wp_unslash( $_POST['bot_list'] ?? '' ) ),
+			'extra_bots'                       => sanitize_textarea_field( wp_unslash( $_POST['extra_bots'] ?? '' ) ),
 			'blocked_bots'                     => sanitize_textarea_field( wp_unslash( $_POST['blocked_bots'] ?? '' ) ),
 			'rate_limit_enabled'               => isset( $_POST['rate_limit_enabled'] ),
 			'rate_limit_per_minute'            => isset( $_POST['rate_limit_per_minute'] ) ? max( 1, min( 10000, absint( wp_unslash( $_POST['rate_limit_per_minute'] ) ) ) ) : $defaults['rate_limit_per_minute'],
@@ -160,6 +161,12 @@ class MD4AI_Settings {
 			return;
 		}
 		settings_errors( 'md4ai' );
+		if ( ! class_exists( 'DOMDocument' ) ) {
+			wp_admin_notice(
+				__( 'The PHP DOM extension is missing, so ParseLess is serving plain text without headings, links or tables. Ask your host to enable it.', 'parseless' ),
+				array( 'type' => 'warning' )
+			);
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$tab = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'settings';
@@ -246,7 +253,14 @@ class MD4AI_Settings {
 					<th scope="row"><label for="md4ai_bot_list"><?php esc_html_e( 'Bot List', 'parseless' ); ?></label></th>
 					<td>
 						<textarea id="md4ai_bot_list" name="bot_list" rows="10" class="large-text code"><?php echo esc_textarea( $s['bot_list'] ); ?></textarea>
-						<p class="description"><?php esc_html_e( 'One User-Agent substring per line. Leave blank to use the built-in defaults (GPTBot, ClaudeBot, etc.).', 'parseless' ); ?></p>
+						<p class="description"><?php esc_html_e( 'One User-Agent substring per line. Leave blank to use the built-in list (GPTBot, ClaudeBot, etc.), which grows with plugin updates; anything entered here replaces it.', 'parseless' ); ?></p>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><label for="md4ai_extra_bots"><?php esc_html_e( 'Additional Bots', 'parseless' ); ?></label></th>
+					<td>
+						<textarea id="md4ai_extra_bots" name="extra_bots" rows="4" class="large-text code"><?php echo esc_textarea( $s['extra_bots'] ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'One User-Agent substring per line, added on top of the list above. "Add to bot list" on the Analytics tab writes here.', 'parseless' ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -275,7 +289,7 @@ class MD4AI_Settings {
 							<input type="checkbox" name="verify_bots" value="1" <?php checked( (bool) $s['verify_bots'] ); ?>>
 							<?php esc_html_e( "Check each known crawler's IP against the list its operator publishes", 'parseless' ); ?>
 						</label>
-						<p class="description"><?php esc_html_e( "Off by default. Once a day ParseLess downloads the IP lists AI companies publish (OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral, Amazon) — the plugin's only outbound request. Visitor IPs are compared in memory and never stored or sent anywhere. Bytespider, Meta and Cohere publish no list and always show as unknown.", 'parseless' ); ?></p>
+						<p class="description"><?php esc_html_e( "Off by default. Once a day ParseLess downloads the IP lists AI companies publish (OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral, Amazon, Google, Parallel) — the plugin's only outbound request. Visitor IPs are compared in memory and never stored or sent anywhere. Crawlers with no published list, such as Bytespider and Meta's, always show as unknown; the Analytics tab names them.", 'parseless' ); ?></p>
 					</td>
 				</tr>
 				<tr>

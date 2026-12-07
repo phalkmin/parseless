@@ -35,7 +35,12 @@ class MD4AI_Verifier {
 		'CCBot'            => 'https://index.commoncrawl.org/ccbot.json',
 		'DuckAssistBot'    => 'https://duckduckgo.com/duckassistbot.json',
 		'MistralAI-User'   => 'https://mistral.ai/mistralai-user-ips.json',
+		'MistralAI-Index'  => 'https://mistral.ai/mistralai-index-ips.json',
 		'Amazonbot'        => 'https://developer.amazon.com/amazonbot/ip-addresses/',
+		'Amzn-SearchBot'   => 'https://developer.amazon.com/amazonbot/searchbot-ip-addresses/',
+		'Amzn-User'        => 'https://developer.amazon.com/amazonbot/live-ip-addresses/',
+		'Google-Agent'     => 'https://developers.google.com/static/crawling/ipranges/user-triggered-agents.json',
+		'ShapBot'          => 'https://docs.parallel.ai/resources/shapbot.json',
 	);
 
 	/**
@@ -269,7 +274,7 @@ class MD4AI_Verifier {
 	 */
 	public static function parse_ranges( string $body ): array {
 		$body = html_entity_decode( $body, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		if ( ! preg_match_all( '/"ipv[46]Prefix"\s*:\s*"([0-9a-fA-F.:\/]+)"/', $body, $matches ) ) {
+		if ( ! preg_match_all( '/"(?:ipv[46]Prefix|ip(?:v6)?_prefix)"\s*:\s*"([0-9a-fA-F.:\/]+)"/', $body, $matches ) ) {
 			return array();
 		}
 

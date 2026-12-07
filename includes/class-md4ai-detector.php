@@ -39,7 +39,24 @@ class MD4AI_Detector {
 		'Amazonbot',
 		'DuckAssistBot',
 		'MistralAI-User',
+		'MistralAI-Index',
+		'MistralAI-Training',
+		'Meta-WebIndexer',
+		'Amzn-SearchBot',
+		'Amzn-User',
+		'Google-GeminiNotebook',
+		'Google-CloudVertexBot',
+		'Google-Agent',
+		'ShapBot',
+		'Shap-User',
 	);
+
+	/**
+	 * Browser agents: logged by name, but a UA match alone never switches them to Markdown.
+	 *
+	 * @var string[]
+	 */
+	private const HTML_ONLY_BOTS = array( 'Google-Agent' );
 
 	/**
 	 * Post meta keys whose value can flip is_post_servable().
@@ -50,6 +67,7 @@ class MD4AI_Detector {
 		'_yoast_wpseo_meta-robots-noindex',
 		'rank_math_robots',
 		'_genesis_noindex',
+		'_seopress_robots_index',
 		self::EXCLUDE_META_KEY,
 	);
 
@@ -87,14 +105,37 @@ class MD4AI_Detector {
 	 * @return bool
 	 */
 	public static function is_bot_request(): bool {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- UA used only for string matching, never in output
-		$ua = wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' );
+		return '' !== self::matched_bot();
+	}
+
+	/**
+	 * Returns the first configured bot token found in the request User-Agent.
+	 *
+	 * @return string Empty when none matches.
+	 */
+	private static function matched_bot(): string {
+		$ua = md4ai_current_ua();
 		if ( '' === $ua ) {
-			return false;
+			return '';
 		}
 
 		foreach ( self::get_bot_list() as $bot ) {
-			if ( false !== stripos( $ua, $bot ) ) {
+			if ( false !== stripos( $ua, (string) $bot ) ) {
+				return (string) $bot;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether the request User-Agent is a browser agent that keeps the HTML page.
+	 *
+	 * @return bool
+	 */
+	private static function is_html_only_request(): bool {
+		$ua = md4ai_current_ua();
+		foreach ( self::HTML_ONLY_BOTS as $token ) {
+			if ( false !== stripos( $ua, $token ) ) {
 				return true;
 			}
 		}
@@ -188,7 +229,7 @@ class MD4AI_Detector {
 			return '';
 		}
 
-		return self::is_bot_request() ? 'ua' : '';
+		return ( self::is_bot_request() && ! self::is_html_only_request() ) ? 'ua' : '';
 	}
 
 	/**
@@ -197,14 +238,9 @@ class MD4AI_Detector {
 	 * @return string Bot UA substring, "manual" for an explicit request, or "".
 	 */
 	public static function bot_name(): string {
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- UA used only for string matching, never in output.
-		$ua = (string) wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' );
-		if ( '' !== $ua ) {
-			foreach ( self::get_bot_list() as $bot ) {
-				if ( false !== stripos( $ua, (string) $bot ) ) {
-					return (string) $bot;
-				}
-			}
+		$bot = self::matched_bot();
+		if ( '' !== $bot ) {
+			return $bot;
 		}
 
 		$trigger = self::trigger();
@@ -231,24 +267,19 @@ class MD4AI_Detector {
 	}
 
 	/**
-	 * Returns the saved bot UA substring list, or the defaults, filtered.
+	 * Returns the saved or default bot UA substrings plus the owner's additions, filtered.
 	 *
 	 * @return string[]
 	 */
 	public static function get_bot_list(): array {
-		$saved_list = md4ai_get_setting( 'bot_list' );
-		if ( is_string( $saved_list ) && '' !== trim( $saved_list ) ) {
-			$bots = array_filter(
-				array_map( 'trim', explode( "\n", $saved_list ) ),
-				static function ( $line ) {
-					return '' !== $line;
-				}
-			);
-		} else {
-			$bots = self::$default_bot_list;
+		$saved = self::lines( md4ai_get_setting( 'bot_list' ) );
+		$base  = empty( $saved ) ? self::$default_bot_list : $saved;
+		$bots  = array();
+		foreach ( array_merge( $base, self::lines( md4ai_get_setting( 'extra_bots' ) ) ) as $bot ) {
+			$bots[ strtolower( $bot ) ] ??= $bot;
 		}
 
-		return array_values( apply_filters( 'md4ai_bot_list', $bots ) );
+		return array_values( apply_filters( 'md4ai_bot_list', array_values( $bots ) ) );
 	}
 
 	/**
@@ -257,18 +288,31 @@ class MD4AI_Detector {
 	 * @return string[]
 	 */
 	public static function get_blocked_bot_list(): array {
-		$saved = md4ai_get_setting( 'blocked_bots' );
-		if ( ! is_string( $saved ) || '' === trim( $saved ) ) {
+		$bots = self::lines( md4ai_get_setting( 'blocked_bots' ) );
+		if ( empty( $bots ) ) {
 			return array();
 		}
-		$bots = array_filter(
-			array_map( 'trim', explode( "\n", $saved ) ),
-			static function ( $line ) {
-				return '' !== $line;
-			}
-		);
 
 		return array_values( apply_filters( 'md4ai_blocked_bots', $bots ) );
+	}
+
+	/**
+	 * Splits a textarea setting into trimmed, non-empty lines.
+	 *
+	 * @param mixed $value Raw setting value.
+	 * @return string[]
+	 */
+	private static function lines( mixed $value ): array {
+		if ( ! is_string( $value ) ) {
+			return array();
+		}
+
+		return array_values(
+			array_filter(
+				array_map( 'trim', explode( "\n", $value ) ),
+				static fn( string $line ): bool => '' !== $line
+			)
+		);
 	}
 
 	/**
@@ -382,6 +426,39 @@ class MD4AI_Detector {
 		if ( '1' === (string) get_post_meta( $post_id, '_genesis_noindex', true ) ) {
 			return true;
 		}
-		return false;
+		if ( defined( 'SEOPRESS_VERSION' ) && 'yes' === get_post_meta( $post_id, '_seopress_robots_index', true ) ) {
+			return true;
+		}
+		return self::is_aioseo_noindex( $post_id );
+	}
+
+	/**
+	 * Whether All in One SEO holds a per-post noindex override.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	private static function is_aioseo_noindex( int $post_id ): bool {
+		if ( ! function_exists( 'aioseo' ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- AIOSEO property.
+		$reader = aioseo()->meta->metaData ?? null;
+		if ( ! is_object( $reader ) || ! method_exists( $reader, 'getMetaData' ) ) {
+			return false;
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post ) {
+			return false;
+		}
+
+		$meta = $reader->getMetaData( $post );
+
+		return is_object( $meta )
+			&& isset( $meta->robots_default, $meta->robots_noindex )
+			&& ! $meta->robots_default
+			&& $meta->robots_noindex;
 	}
 }

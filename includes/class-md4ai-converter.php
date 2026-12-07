@@ -27,6 +27,10 @@ class MD4AI_Converter {
 
 		$html = preg_replace( '/<!--\s*\/?wp:[^-]*?-->/s', '', (string) $html );
 
+		if ( ! class_exists( 'DOMDocument' ) ) {
+			return self::plain_text_fallback( (string) $html );
+		}
+
 		$doc = new DOMDocument( '1.0', 'UTF-8' );
 		libxml_use_internal_errors( true );
 		$doc->loadHTML(
@@ -36,7 +40,7 @@ class MD4AI_Converter {
 
 		$body = $doc->getElementsByTagName( 'body' )->item( 0 );
 		if ( ! $body ) {
-			return wp_strip_all_tags( $html );
+			return self::plain_text_fallback( (string) $html );
 		}
 
 		$md = self::children_to_md( $body, array() );
@@ -44,6 +48,25 @@ class MD4AI_Converter {
 		$md = str_replace( "\0", '', (string) $md );
 
 		return trim( $md );
+	}
+
+	/**
+	 * Strips HTML to readable plain text when DOMDocument is unavailable.
+	 *
+	 * @param string $html HTML content.
+	 * @return string
+	 */
+	private static function plain_text_fallback( string $html ): string {
+		$html = (string) preg_replace( '/<br\s*\/?>/i', "\n", $html );
+		$html = (string) preg_replace( '/<\/(?:p|div|li|tr|h[1-6]|blockquote|pre|section|article|header|footer)>/i', "\n\n", $html );
+		$text = wp_strip_all_tags( $html );
+		$text = html_entity_decode( $text, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$text = str_replace( "\u{00A0}", ' ', $text );
+		$text = (string) preg_replace( '/[ \t]+/', ' ', $text );
+		$text = (string) preg_replace( '/ *\n */', "\n", $text );
+		$text = (string) preg_replace( "/\n{3,}/", "\n\n", $text );
+
+		return trim( $text );
 	}
 
 	/**
@@ -308,36 +331,21 @@ class MD4AI_Converter {
 			return '';
 		}
 
-		$parsed         = array();
-		$has_header_row = false;
+		$parsed = array();
 
 		foreach ( $rows as $row ) {
-			$cells     = array();
-			$is_header = false;
+			$cells = array();
 
 			// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMDocument property.
 			foreach ( $row->childNodes as $cell ) {
-				if ( ! ( $cell instanceof DOMElement ) ) {
-					continue;
-				}
 				// phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOMDocument property.
-				$cell_tag = strtolower( $cell->tagName );
-				if ( 'th' === $cell_tag ) {
-					$is_header = true;
-				}
-				if ( 'th' === $cell_tag || 'td' === $cell_tag ) {
+				if ( $cell instanceof DOMElement && in_array( strtolower( $cell->tagName ), array( 'th', 'td' ), true ) ) {
 					$cells[] = self::table_cell( self::children_to_md( $cell, $ctx ) );
 				}
 			}
 
 			if ( ! empty( $cells ) ) {
-				if ( $is_header ) {
-					$has_header_row = true;
-				}
-				$parsed[] = array(
-					'cells'     => $cells,
-					'is_header' => $is_header,
-				);
+				$parsed[] = $cells;
 			}
 		}
 
@@ -345,18 +353,16 @@ class MD4AI_Converter {
 			return '';
 		}
 
-		$col_count = max( array_map( static fn( array $r ): int => count( $r['cells'] ), $parsed ) );
+		$col_count = max( array_map( 'count', $parsed ) );
 		$separator = '| ' . implode( ' | ', array_fill( 0, $col_count, '---' ) ) . ' |';
 		$md        = "\n\n";
-		$sep_added = false;
 
-		foreach ( $parsed as $i => $row ) {
-			$cells = array_pad( $row['cells'], $col_count, '' );
-			$md   .= '| ' . implode( ' | ', $cells ) . " |\n";
+		foreach ( $parsed as $i => $cells ) {
+			$md .= '| ' . implode( ' | ', array_pad( $cells, $col_count, '' ) ) . " |\n";
 
-			if ( ! $sep_added && ( $row['is_header'] || ( ! $has_header_row && 0 === $i ) ) ) {
-				$md       .= $separator . "\n";
-				$sep_added = true;
+			// Markdown only accepts the delimiter under the first row, wherever the <th> row sits.
+			if ( 0 === $i ) {
+				$md .= $separator . "\n";
 			}
 		}
 

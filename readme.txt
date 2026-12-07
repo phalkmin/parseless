@@ -4,7 +4,7 @@ Tags: llms.txt, ai crawlers, markdown, llm, robots.txt
 Requires at least: 6.8
 Tested up to: 7.0
 Requires PHP: 8.2
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -63,11 +63,11 @@ Numbers vary by theme and content. Heavier setups (Elementor, Divi, Avada) see t
 = Features =
 
 * Automatic Markdown for known AI bots (GPTBot, ClaudeBot, PerplexityBot, OAI-SearchBot, CCBot, Google-Extended, Applebot-Extended, Bytespider, Meta-ExternalAgent, Amazonbot, cohere-ai, and more), plus `Accept: text/markdown`, `.md` addresses and `?format=md`
-* Respects noindex flags from Yoast SEO, Rank Math, and Genesis; skips private, draft, password-protected and trashed posts; per-post "Exclude from AI" checkbox
+* Respects noindex flags from Yoast SEO, Rank Math, SEOPress, All in One SEO and Genesis; skips private, draft, password-protected and trashed posts; per-post "Exclude from AI" checkbox
 * Works with all public post types (configurable); WooCommerce products include price, SKU, stock, attributes and variations
 * Optional YAML frontmatter and schema.org Article block
 * Analytics: requests per bot, company and purpose; chat impressions; top URLs; unknown bot-like User-Agents with one-click "add to list"; per-bot reachability with last seen; CSV export. Optional site-wide crawler logging to see bots that get HTML too.
-* Crawler identity verification (off by default): each known bot's IP is compared with the list its operator publishes — OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral, Amazon — with verified / unverified counts per bot, and a lower rate limit for unverified claimants
+* Crawler identity verification (off by default): each known bot's IP is compared with the list its operator publishes — OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral, Amazon, Google, Parallel — with verified / unverified counts per bot, and a lower rate limit for unverified claimants
 * Controls: Blocked Bots (403), per-bot rate limit (429 + `Retry-After`), Content Signals, AI bot rules and RSL licence in robots.txt — all off by default
 * Abilities API registration for MCP clients on WordPress 6.9+
 * `/llms.txt`, `/llms-full.txt`, an AI sitemap advertised in robots.txt, and an experimental OKF bundle
@@ -133,7 +133,9 @@ No. Markdown is only served when the request matches a known AI bot User-Agent o
 
 = Which AI bots are detected? =
 
-GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-SearchBot, anthropic-ai, PerplexityBot, Perplexity-User, CCBot, Google-Extended, Applebot-Extended, Bytespider, Meta-ExternalAgent, Meta-ExternalFetcher, cohere-ai, Amazonbot, DuckAssistBot, MistralAI-User. You can extend, replace, or restrict this list in the settings or via the `md4ai_bot_list` filter. The Analytics tab also surfaces bot-like User-Agents that didn't match, with a one-click "add to list".
+GPTBot, ChatGPT-User, OAI-SearchBot, ClaudeBot, Claude-User, Claude-SearchBot, anthropic-ai, PerplexityBot, Perplexity-User, CCBot, Google-Extended, Google-GeminiNotebook, Google-CloudVertexBot, Google-Agent, Applebot-Extended, Bytespider, Meta-ExternalAgent, Meta-ExternalFetcher, Meta-WebIndexer, cohere-ai, Amazonbot, Amzn-SearchBot, Amzn-User, DuckAssistBot, MistralAI-User, MistralAI-Index, MistralAI-Training, ShapBot, Shap-User. The built-in list grows with plugin updates. Add your own under **Additional Bots**, replace the whole list under **Bot List**, or use the `md4ai_bot_list` filter. The Analytics tab also surfaces bot-like User-Agents that didn't match, with a one-click "add to list".
+
+Google-Agent is the exception: it drives a real browser on someone's behalf, so ParseLess keeps sending it your normal page unless it asks for Markdown (with "Log All AI Crawler Traffic" on, it is still counted in Analytics).
 
 = Does this block AI bots? =
 
@@ -147,7 +149,7 @@ Enable logging and "Log All AI Crawler Traffic" under Tools → ParseLess, wait 
 
 = Can bots fake their User-Agent? =
 
-Yes — anyone can send a request claiming to be GPTBot. Turn on **Verify crawler identity** under Tools → ParseLess and ParseLess compares each known crawler's IP with the list its operator publishes. OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral and Amazon publish one; ByteDance, Meta and Cohere do not, so those stay "unknown". The Analytics tab then shows verified and unverified counts per bot, and the rate limit can give unverified claimants a lower cap.
+Yes — anyone can send a request claiming to be GPTBot. Turn on **Verify crawler identity** under Tools → ParseLess and ParseLess compares each known crawler's IP with the list its operator publishes. OpenAI, Anthropic, Perplexity, Common Crawl, DuckDuckGo, Mistral, Amazon and Parallel publish one, and Google publishes one for its browsing agent; other crawlers — such as ByteDance's, Meta's and Cohere's — do not, so those stay "unknown". The Analytics tab then shows verified and unverified counts per bot, and the rate limit can give unverified claimants a lower cap.
 
 Two things to know. The published lists lag by days, so a crawler on a brand-new address shows as unverified for a while — "unverified" means "not on the list as of its last update", not "definitely fake". And if your site sits behind Cloudflare or another proxy, WordPress sees the proxy's address, so pick the header that carries the visitor's address under **Visitor IP source** or every crawler will look unverified.
 
@@ -187,7 +189,7 @@ exporter/eraser tools will report no personal data on demand.
 
 When crawler verification is enabled (off by default), ParseLess downloads the
 IP-range lists published by OpenAI, Anthropic, Perplexity, Common Crawl,
-DuckDuckGo, Mistral and Amazon once a day — its only outbound request — and
+DuckDuckGo, Mistral, Amazon, Google and Parallel once a day — its only outbound request — and
 keeps them in your database. Visitor IPs are compared with those lists in
 memory; the raw IP is never stored and never sent anywhere.
 
@@ -196,6 +198,15 @@ Logs are pruned daily according to the configured retention window
 "Delete all logged requests" at any time from Tools → ParseLess.
 
 == Changelog ==
+
+= 1.2.0 =
+* New: ten more AI crawlers recognised out of the box, from Google, Amazon, Meta, Mistral and Parallel. Google's browsing agent is counted in Analytics but keeps getting your normal page.
+* New: an "Additional Bots" box for your own crawlers, so the built-in list keeps growing with updates after you add to it.
+* Improved: posts marked noindex in SEOPress or All in One SEO are no longer served to AI crawlers.
+* Improved: crawler verification (off by default) covers five more crawlers and now also downloads lists from Google and Parallel.
+* Improved: Markdown served on a normal page address is marked as not cacheable for page-cache plugins.
+* Improved: AI agents connected through the WordPress MCP Adapter can find and use your Markdown.
+* Minor fixes.
 
 = 1.1.0 =
 * New: crawler identity verification (off by default). Each AI crawler's IP is checked against the list its company publishes, so you can tell a real GPTBot from an impostor. Analytics shows verified and unverified counts per bot.
