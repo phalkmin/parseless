@@ -139,6 +139,9 @@ class MD4AI_Settings {
 
 		if ( $settings['verify_bots'] ) {
 			MD4AI_Verifier::schedule();
+			if ( empty( get_option( MD4AI_Verifier::OPTION_KEY ) ) ) {
+				spawn_cron();
+			}
 		} else {
 			MD4AI_Verifier::unschedule();
 		}

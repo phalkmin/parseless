@@ -3,7 +3,7 @@
  * Plugin Name:       ParseLess – Markdown & llms.txt for AI Crawlers
  * Plugin URI:        https://phalkmin.me/en/parseless-wordpress-plugin/
  * Description:       Serves WordPress content as clean Markdown to AI crawlers and agents, shows which bots really read it, and lets you cap what they cost. Also exposes /llms.txt.
- * Version:           1.2.0
+ * Version:           1.2.1
  * Requires at least: 6.8
  * Requires PHP:      8.2
  * Author:            Paulo H. Alkmin
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'MD4AI_VERSION', '1.2.0' );
+define( 'MD4AI_VERSION', '1.2.1' );
 define( 'MD4AI_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'MD4AI_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 

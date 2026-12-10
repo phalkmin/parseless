@@ -97,9 +97,8 @@ class MD4AI_Metabox {
 	 * @param WP_Post $post Current post.
 	 */
 	public static function render( WP_Post $post ): void {
-		$md_url  = MD4AI_Detector::is_post_servable( $post ) ? MD4AI_Headers::markdown_url_for( $post ) : '';
-		$preview = self::build_preview( $post );
-		$nonce   = wp_create_nonce( 'md4ai_preview_' . $post->ID );
+		$md_url = MD4AI_Detector::is_post_servable( $post ) ? MD4AI_Headers::markdown_url_for( $post ) : '';
+		$nonce  = wp_create_nonce( 'md4ai_preview_' . $post->ID );
 		?>
 		<p>
 			<?php wp_nonce_field( 'md4ai_exclude_' . $post->ID, 'md4ai_exclude_nonce' ); ?>
@@ -127,12 +126,10 @@ class MD4AI_Metabox {
 			</button>
 			<span id="md4ai-copy-status" class="md4ai-copy-status"></span>
 		</p>
-		<?php if ( '' !== $preview ) : ?>
-			<details>
-				<summary><?php esc_html_e( 'Preview (first 500 chars)', 'parseless' ); ?></summary>
-				<pre class="md4ai-preview"><?php echo esc_html( $preview ); ?></pre>
-			</details>
-		<?php endif; ?>
+		<details id="md4ai-preview-details">
+			<summary><?php esc_html_e( 'Preview (first 500 chars)', 'parseless' ); ?></summary>
+			<pre class="md4ai-preview" id="md4ai-preview-box" data-loading-text="<?php echo esc_attr__( 'Loading...', 'parseless' ); ?>"></pre>
+		</details>
 		<?php
 	}
 
@@ -157,19 +154,5 @@ class MD4AI_Metabox {
 		}
 		$markdown = MD4AI::build_markdown_for_preview( $post );
 		wp_send_json_success( array( 'markdown' => $markdown ) );
-	}
-
-	/**
-	 * Builds a short preview for the metabox.
-	 *
-	 * @param WP_Post $post Current post.
-	 * @return string
-	 */
-	private static function build_preview( WP_Post $post ): string {
-		if ( 'publish' !== $post->post_status ) {
-			return '';
-		}
-		$markdown = MD4AI::build_markdown_for_preview( $post );
-		return mb_substr( $markdown, 0, 500 );
 	}
 }

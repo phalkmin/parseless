@@ -17,6 +17,7 @@ class MD4AI_OKF {
 	private const INDEX_TRANSIENT = 'md4ai_okf_index';
 	private const LOG_TRANSIENT   = 'md4ai_okf_log';
 	private const MAP_TRANSIENT   = 'md4ai_okf_map';
+	private const GEN_TRANSIENT   = 'md4ai_okf_gen';
 	private const CONCEPT_PREFIX  = 'md4ai_okf_c_';
 	private const OKF_VERSION     = '0.2';
 	private const DEFAULT_PATH    = 'okf';
@@ -139,7 +140,7 @@ class MD4AI_OKF {
 		}
 
 		$cache_hit = true;
-		$cache_key = self::CONCEPT_PREFIX . $post_id;
+		$cache_key = self::concept_key( $post_id );
 		$cached    = get_transient( $cache_key );
 		if ( false === $cached ) {
 			$cached    = self::build_concept( $post, $map );
@@ -550,7 +551,22 @@ class MD4AI_OKF {
 	}
 
 	/**
-	 * Clears every cached bundle document, deleting the saved post's concept by key for object caches.
+	 * Builds the transient key for a concept file in the current bundle generation.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private static function concept_key( int $post_id ): string {
+		$gen = (int) get_transient( self::GEN_TRANSIENT );
+		if ( $gen <= 0 ) {
+			$gen = time();
+			set_transient( self::GEN_TRANSIENT, $gen, 0 );
+		}
+		return self::CONCEPT_PREFIX . $gen . '_' . $post_id;
+	}
+
+	/**
+	 * Clears every cached bundle document, bumping the generation so object-cached concepts rotate cleanly.
 	 *
 	 * @param int $post_id Saved post ID, or 0.
 	 */
@@ -560,8 +576,11 @@ class MD4AI_OKF {
 		delete_transient( self::MAP_TRANSIENT );
 
 		if ( $post_id > 0 ) {
-			delete_transient( self::CONCEPT_PREFIX . $post_id );
+			delete_transient( self::concept_key( $post_id ) );
 		}
+
+		$gen = max( time(), (int) get_transient( self::GEN_TRANSIENT ) + 1 );
+		set_transient( self::GEN_TRANSIENT, $gen, 0 );
 
 		MD4AI_Cache::purge_prefix( self::CONCEPT_PREFIX );
 	}
@@ -570,7 +589,11 @@ class MD4AI_OKF {
 	 * Clears the whole bundle on every cache backend, concept files included.
 	 */
 	public static function purge_all(): void {
-		self::clear_cache();
+		$gen = (int) get_transient( self::GEN_TRANSIENT );
+		if ( $gen > 0 ) {
+			MD4AI_Cache::purge_object_cache( self::CONCEPT_PREFIX . $gen . '_' );
+		}
 		MD4AI_Cache::purge_object_cache( self::CONCEPT_PREFIX );
+		self::clear_cache();
 	}
 }

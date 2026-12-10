@@ -244,8 +244,49 @@ class MD4AI_Detector {
 		}
 
 		$trigger = self::trigger();
+		if ( 'query' === $trigger || 'suffix' === $trigger ) {
+			return 'manual';
+		}
 
-		return ( 'query' === $trigger || 'suffix' === $trigger ) ? 'manual' : '';
+		return 'accept' === $trigger ? 'accept' : '';
+	}
+
+	/**
+	 * Extracts a reusable bot token from a full User-Agent string.
+	 *
+	 * @param string $ua Raw User-Agent header.
+	 * @return string
+	 */
+	public static function extract_bot_token( string $ua ): string {
+		$ua = trim( $ua );
+		if ( '' === $ua ) {
+			return '';
+		}
+
+		$browsers = array( 'mozilla', 'applewebkit', 'chrome', 'safari', 'gecko', 'version', 'edg', 'opr', 'mobile', 'firefox', 'crios', 'fxios' );
+		if ( preg_match_all( '/([A-Za-z][A-Za-z0-9._-]{2,})\/[\w.-]+/', $ua, $products ) ) {
+			foreach ( $products[1] as $product ) {
+				if ( ! in_array( strtolower( $product ), $browsers, true ) ) {
+					return $product;
+				}
+			}
+		}
+
+		if ( preg_match_all( '/\(([^)]+)\)/', $ua, $groups ) ) {
+			foreach ( $groups[1] as $group ) {
+				foreach ( array_map( 'trim', explode( ';', $group ) ) as $part ) {
+					if ( preg_match( '/^([A-Za-z][A-Za-z0-9._-]{2,})$/', $part, $m ) && preg_match( '/bot|crawl|spider|agent|fetch|ai/i', $m[1] ) ) {
+						return $m[1];
+					}
+				}
+			}
+		}
+
+		if ( preg_match( '/^([A-Za-z][A-Za-z0-9._-]{2,})(?:\s|$)/', $ua, $lead ) && ! in_array( strtolower( $lead[1] ), $browsers, true ) ) {
+			return $lead[1];
+		}
+
+		return $ua;
 	}
 
 	/**

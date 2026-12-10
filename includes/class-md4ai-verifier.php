@@ -112,7 +112,7 @@ class MD4AI_Verifier {
 		if ( ! md4ai_get_setting( 'verify_bots' ) ) {
 			return null;
 		}
-		if ( '' === $bot_name || in_array( $bot_name, array( 'manual', 'unknown' ), true ) ) {
+		if ( '' === $bot_name || in_array( $bot_name, array( 'manual', 'unknown', 'accept' ), true ) ) {
 			return null;
 		}
 
@@ -320,7 +320,7 @@ class MD4AI_Verifier {
 		$urls   = array_values( array_unique( array_values( self::sources() ) ) );
 
 		foreach ( $urls as $url ) {
-			$response = wp_remote_get( $url, array( 'timeout' => 10 ) );
+			$response = wp_remote_get( $url, array( 'timeout' => 5 ) );
 			$code     = (int) wp_remote_retrieve_response_code( $response );
 			if ( is_wp_error( $response ) || 200 !== $code ) {
 				$reason = is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . $code;

@@ -128,7 +128,7 @@ class MD4AI_Stats {
 				"SELECT bot_name, served, COUNT(*) AS hits, MAX(created_at) AS last_seen,
 				        SUM(verified = 1) AS verified_hits, SUM(verified = 0) AS unverified_hits
 				 FROM %i
-				 WHERE bot_name <> '' AND bot_name NOT IN ('manual', 'unknown')
+				 WHERE bot_name <> '' AND bot_name NOT IN ('manual', 'unknown', 'accept')
 				   AND created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)
 				 GROUP BY bot_name, served",
 				$table,
@@ -360,6 +360,56 @@ class MD4AI_Stats {
 				 ORDER BY created_at DESC',
 				$table,
 				max( 1, $days )
+			),
+			ARRAY_A
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Returns one descending ID page of rows for streaming CSV export.
+	 *
+	 * @param int $days      Window length.
+	 * @param int $before_id Exclusive upper ID cursor, or 0 for the newest page.
+	 * @param int $limit     Page size.
+	 * @return array<int, array<string,mixed>>
+	 */
+	public static function export_rows_batch( int $days, int $before_id = 0, int $limit = 1000 ): array {
+		global $wpdb;
+		$table = MD4AI_Logger::table_name();
+		$days  = max( 1, $days );
+		$limit = max( 1, $limit );
+
+		if ( $before_id > 0 ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$rows = $wpdb->get_results(
+				$wpdb->prepare(
+					'SELECT id, created_at, post_id, url, user_agent, bot_name, bytes_served, cache_hit, served, verified
+					 FROM %i
+					 WHERE id < %d AND created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)
+					 ORDER BY id DESC
+					 LIMIT %d',
+					$table,
+					$before_id,
+					$days,
+					$limit
+				),
+				ARRAY_A
+			);
+			return is_array( $rows ) ? $rows : array();
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, created_at, post_id, url, user_agent, bot_name, bytes_served, cache_hit, served, verified
+				 FROM %i
+				 WHERE created_at >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL %d DAY)
+				 ORDER BY id DESC
+				 LIMIT %d',
+				$table,
+				$days,
+				$limit
 			),
 			ARRAY_A
 		);

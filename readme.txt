@@ -2,9 +2,9 @@
 Contributors: phalkmin
 Tags: llms.txt, ai crawlers, markdown, llm, robots.txt
 Requires at least: 6.8
-Tested up to: 7.0
+Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -198,6 +198,15 @@ Logs are pruned daily according to the configured retention window
 "Delete all logged requests" at any time from Tools → ParseLess.
 
 == Changelog ==
+
+= 1.2.1 =
+* Improved: tested with WordPress 7.2 and its updated Abilities and MCP integrations.
+* Improved: Markdown responses now declare their canonical web page address and, when configured, your Content Signals terms in the response headers.
+* Improved: `/llms.txt` now links directly to the Markdown addresses of your posts so agents do not land on the full HTML theme.
+* Improved: faster post editor loading by fetching the Markdown preview on demand, and smoother CSV exports on busy sites.
+* Fixed: requests negotiated via `Accept: text/markdown` from unlisted AI agents now appear in Analytics instead of going unattributed.
+* Fixed: "Add to bot list" now saves a clean crawler name instead of the visitor's full User-Agent string.
+* Minor fixes.
 
 = 1.2.0 =
 * New: ten more AI crawlers recognised out of the box, from Google, Amazon, Meta, Mistral and Parallel. Google's browsing agent is counted in Analytics but keeps getting your normal page.

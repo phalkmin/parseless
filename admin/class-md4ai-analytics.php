@@ -400,7 +400,7 @@ class MD4AI_Analytics {
 					fetch(ajaxurl, { method: 'POST', credentials: 'same-origin', body: data })
 						.then(function(r){ return r.json(); })
 						.then(function(j){
-							if (j && j.success) { btn.textContent = '" . esc_js( __( 'Added', 'parseless' ) ) . "'; }
+							if (j && j.success) { btn.textContent = j.data && j.data.token ? '" . esc_js( __( 'Added:', 'parseless' ) ) . " ' + j.data.token : '" . esc_js( __( 'Added', 'parseless' ) ) . "'; }
 							else { btn.disabled = false; alert(j && j.data && j.data.message ? j.data.message : 'Error'); }
 						})
 						.catch(function(){ btn.disabled = false; });
@@ -506,17 +506,18 @@ class MD4AI_Analytics {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Permission denied', 'parseless' ) ) );
 		}
-		$ua = isset( $_POST['ua'] ) ? sanitize_text_field( wp_unslash( $_POST['ua'] ) ) : '';
-		if ( '' === $ua ) {
+		$ua    = isset( $_POST['ua'] ) ? sanitize_text_field( wp_unslash( $_POST['ua'] ) ) : '';
+		$token = MD4AI_Detector::extract_bot_token( $ua );
+		if ( '' === $token ) {
 			wp_send_json_error( array( 'message' => __( 'Empty UA', 'parseless' ) ) );
 		}
 
-		if ( ! in_array( strtolower( $ua ), array_map( 'strtolower', MD4AI_Detector::get_bot_list() ), true ) ) {
+		if ( ! in_array( strtolower( $token ), array_map( 'strtolower', MD4AI_Detector::get_bot_list() ), true ) ) {
 			$settings               = md4ai_get_settings();
-			$settings['extra_bots'] = trim( (string) $settings['extra_bots'] . "\n" . $ua );
+			$settings['extra_bots'] = trim( (string) $settings['extra_bots'] . "\n" . $token );
 			update_option( 'md4ai_settings', $settings );
 		}
-		wp_send_json_success();
+		wp_send_json_success( array( 'token' => $token ) );
 	}
 
 	/**
@@ -546,33 +547,39 @@ class MD4AI_Analytics {
 			$days = 30;
 		}
 
-		$rows = MD4AI_Stats::export_rows( $days );
-
 		nocache_headers();
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename="parseless-requests-' . gmdate( 'Y-m-d' ) . '.csv"' );
 
 		$out = fopen( 'php://output', 'w' );
 		fputcsv( $out, array( 'created_at', 'post_id', 'url', 'user_agent', 'bot_name', 'bytes_served', 'cache_hit', 'served', 'verified' ), ',', '"', '' );
-		foreach ( $rows as $row ) {
-			fputcsv(
-				$out,
-				array(
-					self::csv_safe( (string) $row['created_at'] ),
-					(int) $row['post_id'],
-					self::csv_safe( (string) $row['url'] ),
-					self::csv_safe( (string) $row['user_agent'] ),
-					self::csv_safe( (string) $row['bot_name'] ),
-					(int) $row['bytes_served'],
-					(int) $row['cache_hit'],
-					self::csv_safe( (string) ( $row['served'] ?? '' ) ),
-					null === ( $row['verified'] ?? null ) ? '' : (int) $row['verified'],
-				),
-				',',
-				'"',
-				''
-			);
-		}
+
+		$cursor = 0;
+		do {
+			$rows        = MD4AI_Stats::export_rows_batch( $days, $cursor, 1000 );
+			$batch_count = count( $rows );
+			foreach ( $rows as $row ) {
+				$cursor = (int) $row['id'];
+				fputcsv(
+					$out,
+					array(
+						self::csv_safe( (string) $row['created_at'] ),
+						(int) $row['post_id'],
+						self::csv_safe( (string) $row['url'] ),
+						self::csv_safe( (string) $row['user_agent'] ),
+						self::csv_safe( (string) $row['bot_name'] ),
+						(int) $row['bytes_served'],
+						(int) $row['cache_hit'],
+						self::csv_safe( (string) ( $row['served'] ?? '' ) ),
+						null === ( $row['verified'] ?? null ) ? '' : (int) $row['verified'],
+					),
+					',',
+					'"',
+					''
+				);
+			}
+		} while ( 1000 === $batch_count );
+
 		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Closing the php://output stream, not a filesystem resource.
 		fclose( $out );
 		exit;

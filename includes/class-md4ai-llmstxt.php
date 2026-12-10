@@ -91,10 +91,11 @@ class MD4AI_LLMsTxt {
 
 		foreach ( self::get_listed_posts() as $post ) {
 			$excerpt = $post->post_excerpt ? $post->post_excerpt : $post->post_content;
+			$url     = MD4AI_Headers::markdown_url_for( $post );
 			$out    .= sprintf(
 				"- [%s](%s): %s\n",
 				md4ai_plain_text( get_the_title( $post ) ),
-				get_permalink( $post ),
+				'' !== $url ? $url : get_permalink( $post ),
 				md4ai_plain_text( wp_trim_words( $excerpt, 20 ) )
 			);
 		}

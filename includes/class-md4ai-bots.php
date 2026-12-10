@@ -87,6 +87,12 @@ class MD4AI_Bots {
 				'purpose' => self::PURPOSE_MANUAL,
 			);
 		}
+		if ( 'accept' === $bot_name ) {
+			return array(
+				'company' => '',
+				'purpose' => self::PURPOSE_AGENT,
+			);
+		}
 		foreach ( self::map() as $key => $entry ) {
 			if ( 0 === strcasecmp( (string) $key, $bot_name ) ) {
 				return array(
@@ -153,7 +159,7 @@ class MD4AI_Bots {
 
 			$summary['by_purpose'][ $purpose ] = ( $summary['by_purpose'][ $purpose ] ?? 0 ) + $hits;
 
-			if ( self::PURPOSE_MANUAL === $purpose ) {
+			if ( self::PURPOSE_MANUAL === $purpose || 'accept' === $bot ) {
 				continue;
 			}
 			$company = '' !== $info['company'] ? $info['company'] : __( 'Other', 'parseless' );

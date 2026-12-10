@@ -27,7 +27,7 @@ class MD4AI_Rate_Limiter {
 		}
 
 		$bot = MD4AI_Detector::bot_name();
-		if ( '' === $bot || 'manual' === $bot ) {
+		if ( '' === $bot || in_array( $bot, array( 'manual', 'accept' ), true ) ) {
 			return false;
 		}
 

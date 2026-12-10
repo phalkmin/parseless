@@ -34,14 +34,24 @@ class MD4AI_Headers {
 	/**
 	 * Sends every header a Markdown response needs.
 	 *
-	 * @param string $markdown The response body, for the token estimate.
+	 * @param string $markdown      The response body, for the token estimate.
+	 * @param string $canonical_url Canonical HTML URL of the post, if singular.
 	 */
-	public static function send_markdown( string $markdown ): void {
+	public static function send_markdown( string $markdown, string $canonical_url = '' ): void {
 		$trigger = MD4AI_Detector::trigger();
 
 		header( 'Content-Type: text/markdown; charset=utf-8' );
 		header( 'Vary: accept', false );
 		header( 'X-Markdown-Tokens: ' . self::estimate_tokens( $markdown ) );
+
+		if ( '' !== $canonical_url ) {
+			header( 'Link: <' . esc_url_raw( $canonical_url ) . '>; rel="canonical"', false );
+		}
+
+		$signal = MD4AI_Robots::signal_line();
+		if ( '' !== $signal ) {
+			header( $signal );
+		}
 
 		$robots = self::robots_value( $trigger );
 		if ( '' !== $robots ) {

@@ -86,7 +86,7 @@ class MD4AI {
 			)
 		);
 
-		MD4AI_Headers::send_markdown( $markdown );
+		MD4AI_Headers::send_markdown( $markdown, (string) get_permalink( $post ) );
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain-text Markdown; must not be entity-encoded.
 		echo $markdown;
 		exit;

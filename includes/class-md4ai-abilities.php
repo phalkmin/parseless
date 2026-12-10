@@ -109,9 +109,9 @@ class MD4AI_Abilities {
 		wp_register_ability(
 			'parseless/get-stats',
 			array(
-				'label'               => __( 'Get AI crawler stats', 'parseless' ),
-				'description'         => __( 'Returns ParseLess request totals and the top AI crawlers over a window of days. Requires logging to be enabled.', 'parseless' ),
-				'input_schema'        => array(
+				'label'                 => __( 'Get AI crawler stats', 'parseless' ),
+				'description'           => __( 'Returns ParseLess request totals and the top AI crawlers over a window of days. Requires logging to be enabled.', 'parseless' ),
+				'input_schema'          => array(
 					'type'       => 'object',
 					'properties' => array(
 						'days' => array(
@@ -122,7 +122,7 @@ class MD4AI_Abilities {
 						),
 					),
 				),
-				'output_schema'       => array(
+				'output_schema'         => array(
 					'type'       => 'object',
 					'properties' => array(
 						'days'              => array( 'type' => 'integer' ),
@@ -134,9 +134,10 @@ class MD4AI_Abilities {
 						'top_bots'          => array( 'type' => 'array' ),
 					),
 				),
-				'execute_callback'    => array( __CLASS__, 'get_stats' ),
-				'permission_callback' => static fn(): bool => current_user_can( 'manage_options' ),
-				'meta'                => array(
+				'execute_callback'      => array( __CLASS__, 'get_stats' ),
+				'required_capabilities' => array( 'manage_options' ),
+				'permission_callback'   => static fn(): bool => current_user_can( 'manage_options' ),
+				'meta'                  => array(
 					'show_in_rest' => true,
 					'annotations'  => array( 'readonly' => true ),
 				),

@@ -20,7 +20,8 @@ $wpdb->query(
 
 // A persistent object cache keeps transients out of wp_options, so the sweep above misses them.
 if ( wp_using_ext_object_cache() ) {
-	foreach ( array( 'md4ai_llms_txt', 'md4ai_llms_full_txt', 'md4ai_sitemap', 'md4ai_rsl_xml', 'md4ai_okf_index', 'md4ai_okf_log', 'md4ai_okf_map' ) as $md4ai_key ) {
+	$md4ai_okf_gen = (int) get_transient( 'md4ai_okf_gen' );
+	foreach ( array( 'md4ai_llms_txt', 'md4ai_llms_full_txt', 'md4ai_sitemap', 'md4ai_rsl_xml', 'md4ai_okf_index', 'md4ai_okf_log', 'md4ai_okf_map', 'md4ai_okf_gen' ) as $md4ai_key ) {
 		delete_transient( $md4ai_key );
 	}
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- ID scan for a one-off cache purge.
@@ -28,6 +29,9 @@ if ( wp_using_ext_object_cache() ) {
 	foreach ( (array) $md4ai_post_ids as $md4ai_post_id ) {
 		delete_transient( 'md4ai_md_' . (int) $md4ai_post_id );
 		delete_transient( 'md4ai_okf_c_' . (int) $md4ai_post_id );
+		if ( $md4ai_okf_gen > 0 ) {
+			delete_transient( 'md4ai_okf_c_' . $md4ai_okf_gen . '_' . (int) $md4ai_post_id );
+		}
 	}
 }
 
